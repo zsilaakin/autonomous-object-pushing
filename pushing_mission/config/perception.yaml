@@ -1,0 +1,20 @@
+cube_detector:
+  ros__parameters:
+    image_topic: /camera/image_raw
+    camera_info_topic: /camera/camera_info
+    target_frame: map
+    ground_z: -0.05              # floor height in the map frame (base_link is on the wheel axle)
+    cube_center_height: 0.09     # blob centroid is projected onto this plane (above the floor)
+    cube_half: 0.09
+    min_area: 60                  # pixels
+    min_aspect: 0.45              # bbox h / w; flat floor patches (target zones) are rejected
+    max_aspect: 2.2
+    # HSV ranges (OpenCV: H 0-179, S 0-255, V 0-255)
+    red1_low: [0, 120, 60]
+    red1_high: [10, 255, 255]
+    red2_low: [170, 120, 60]
+    red2_high: [179, 255, 255]
+    green_low: [45, 120, 60]
+    green_high: [85, 255, 255]
+    blue_low: [100, 120, 60]
+    blue_high: [130, 255, 255]

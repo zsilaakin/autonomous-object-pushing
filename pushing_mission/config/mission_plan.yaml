@@ -1,0 +1,46 @@
+# Autonomous mission plan. All coordinates are in the map frame, which equals the
+# arena frame (origin at the arena centre) after running fix_map_origin.
+#
+# For each cube:
+#   <color>_path  : cube-centre waypoints, flattened [x0, y0, x1, y1, ...].
+#                   The first point is the nominal start; it is replaced by the
+#                   camera estimate when the cube is detected nearby.
+#                   Each consecutive pair is one straight push segment.
+#                   The last point is the cube's final position in its target zone.
+#   <color>_route : Nav2 via-points [x, y, ...] driven BEFORE the first segment so the
+#                   robot reaches the pre-push area without touching other cubes
+#                   (cubes are below the LiDAR plane, so Nav2 cannot see them).
+#
+# Why these paths: the inner walls leave two gaps, y in (-0.55, 0.55) at x = -0.35
+# and y in (-1.00, 0.20) at x = 0.90. A cube line around y = -0.1 .. -0.3 passes
+# both gaps with room for the robot behind it. Check with:  python3 tools/check_plan.py
+mission:
+  ros__parameters:
+    order: ["green", "blue", "red"]
+    time_limit: 480.0          # 8 minutes
+
+    # Robot / pusher geometry
+    front_offset: 0.31         # base_link -> cube centre when the cube touches the pusher plate
+    pre_push_dist: 0.50        # base_link -> cube centre at the pre-push pose (before contact)
+    backoff_dist: 0.25         # reverse distance after each segment
+
+    # Speeds and controller gains
+    push_speed: 0.18
+    approach_speed: 0.22
+    max_turn_rate: 0.9
+    heading_gain: 2.0
+    crosstrack_gain: 2.5
+
+    # Perception use
+    scan_yaw_from: 0.0          # rotate in place at the start pose and look for cubes
+    scan_yaw_to: 1.35
+    detection_match_radius: 0.35
+
+    green_path: [-1.60, 0.00,   2.30, -0.15]
+    green_route: [-2.40, -0.40]
+
+    blue_path: [-1.60, -1.20,  -0.70, -0.20,   1.60, -0.35,   2.30, -1.20]
+    blue_route: [1.30, -0.40,  -0.35, -0.20,  -2.40, -0.50,  -2.45, -1.55]
+
+    red_path: [-1.60, 1.20,  -0.70, 0.05,   1.60, -0.25,   2.30, 1.20]
+    red_route: [1.30, -0.40,  -0.35, -0.10,  -2.40, 0.30,  -2.40, 1.55]
