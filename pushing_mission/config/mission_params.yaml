@@ -16,8 +16,8 @@ mission:
     detection_gate: 0.40     # m, ignore detections further from the plan
     replan_threshold: 0.04   # m, re-align if the cube is this far from the plan
     backoff_distance: 0.35   # m
-    nav_timeout: 120.0
-    push_timeout: 150.0
+    nav_timeout: 240.0       # wall-clock s (WSL sim runs at ~40-50 % real time)
+    push_timeout: 300.0      # wall-clock s
     mission_time_limit: 480.0
     control_rate: 20.0
     set_initial_pose: true   # publish the start pose (-2.4, -1.4, 0) to AMCL

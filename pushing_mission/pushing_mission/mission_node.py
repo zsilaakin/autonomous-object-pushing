@@ -56,8 +56,8 @@ class MissionNode(Node):
         self.detection_gate = p('detection_gate', 0.40).value
         self.replan_threshold = p('replan_threshold', 0.04).value
         self.backoff_dist = p('backoff_distance', 0.35).value
-        self.nav_timeout = p('nav_timeout', 120.0).value
-        self.push_timeout = p('push_timeout', 150.0).value
+        self.nav_timeout = p('nav_timeout', 240.0).value
+        self.push_timeout = p('push_timeout', 300.0).value
         self.time_limit = p('mission_time_limit', 480.0).value
         self.rate_hz = p('control_rate', 20.0).value
         self.set_initial_pose = p('set_initial_pose', True).value
@@ -170,7 +170,7 @@ class MissionNode(Node):
             self.get_logger().warn('Nav2 did not reach the goal, retrying with goToPose')
         return False
 
-    def align(self, goal, timeout=25.0):
+    def align(self, goal, timeout=60.0):
         # Let Nav2's velocity smoother finish its last (zero) command first.
         time.sleep(0.5)
         start = time.monotonic()
@@ -222,7 +222,7 @@ class MissionNode(Node):
     def back_off(self):
         start_pose = self.wait_pose()
         t0 = time.monotonic()
-        while time.monotonic() - t0 < 6.0:
+        while time.monotonic() - t0 < 15.0:
             pose = self.robot_pose()
             if pose is not None and math.hypot(pose[0] - start_pose[0],
                                                pose[1] - start_pose[1]) >= self.backoff_dist:
