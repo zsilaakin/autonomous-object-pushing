@@ -18,6 +18,7 @@
   <xacro:property name="chassis_h" value="0.20"/>
   <xacro:property name="chassis_m" value="3.0"/>
   <xacro:property name="ground_clearance" value="0.03"/>   <!-- chassis bottom above ground -->
+  <xacro:property name="chassis_com_x" value="-0.06"/>     <!-- CoM behind the axle -> rests on caster -->
 
   <xacro:property name="wheel_r" value="0.05"/>            <!-- diameter 0.10 m -->
   <xacro:property name="wheel_w" value="0.04"/>
@@ -88,7 +89,15 @@
     <collision>
       <geometry><box size="${chassis_l} ${chassis_w} ${chassis_h}"/></geometry>
     </collision>
-    <xacro:box_inertia m="${chassis_m}" x="${chassis_l}" y="${chassis_w}" z="${chassis_h}"/>
+    <!-- CoM shifted back (towards the caster) so the robot rests level
+         instead of tipping forward onto the pusher. -->
+    <inertial>
+      <origin xyz="${chassis_com_x} 0 0"/>
+      <mass value="${chassis_m}"/>
+      <inertia ixx="${chassis_m*(chassis_w*chassis_w+chassis_h*chassis_h)/12}" ixy="0" ixz="0"
+               iyy="${chassis_m*(chassis_l*chassis_l+chassis_h*chassis_h)/12}" iyz="0"
+               izz="${chassis_m*(chassis_l*chassis_l+chassis_w*chassis_w)/12}"/>
+    </inertial>
   </link>
 
   <!-- Wheels: both joints have +z axis pointing to +y of the robot, so a positive

@@ -79,6 +79,23 @@ Test edildi: robot sol bölümden iki geçitten geçerek sağ bölüme kendi ken
 | `wz_max` (MPPI), velocity smoother açısal sınır | 1.5 rad/s | Şartnamedeki açısal hız sınırı |
 | AMCL `set_initial_pose`, `initial_pose` | `true`, (-2.4, -1.4, yaw 0) | Başlangıç konumu |
 | `use_composition` (launch) | `False` | Hata mesajları daha okunur |
+| `xy_goal_tolerance`, `yaw_goal_tolerance` | 0.05 m, 0.06 rad (örnekte 0.25, 0.25) | Küpün arkasında hassas durmak için |
+| AMCL `update_min_d`, `update_min_a` | 0.05 m, 0.05 rad (örnekte 0.25, 0.2) | Son küçük dönüşlerde de LiDAR ile düzeltme yapsın |
+
+### Hassas duruş testi
+
+Hedef: yeşil küpün arkası, (-2.15, 0.0), yaw 0. Sonuç `SUCCEEDED`.
+
+| | Hedef | AMCL tahmini | Gerçek (`gz model -m robot -p`) |
+|---|---|---|---|
+| x | -2.15 | -2.118 | -2.135 |
+| y | 0.00 | -0.047 | -0.047 |
+| yaw | 0° | -2.3° | -6.2° |
+
+Konum ~5 cm içinde, yön hatası ~6° (AMCL güncelleme eşikleri küçültülmeden önce 11° idi).
+Kalan yön hatasının kaynağı tekerleklerin dönüşte kayması. **Sonuç:** Nav2 robotu küpün
+arkasına ~5 cm / ~6° hassasiyetle getirir; itmeden önceki son hizalama kamerayla (küpü
+görüntünün ortasına alarak) yapılmalı.
 
 ## Ekibe arayüz bilgisi (Kişi 3 için)
 
@@ -90,6 +107,8 @@ Test edildi: robot sol bölümden iki geçitten geçerek sağ bölüme kendi ken
   `nav2_simple_commander` paketindeki `BasicNavigator.goToPose()`.
 - **Robotun konumu:** `/amcl_pose` (`geometry_msgs/PoseWithCovarianceStamped`) veya TF
   `map → base_link`.
+- **Robot modeli:** gövdenin ağırlık merkezi 6 cm geri alındı; robot artık düz duruyor ve
+  LiDAR küpleri görmüyor (önceden 3,8° öne eğikti).
 - **İtme mesafesi:** Kişi 1'in belgesine göre itici küpe değdiğinde küp merkezi `base_link`'ten
   0.31 m öndedir.
 - **Önemli:** Küpler LiDAR'da görünmediği için Nav2'nin costmap'lerinde de yoktur. Nav2 küplerin
