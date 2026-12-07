@@ -1,0 +1,27 @@
+cube_detector:
+  ros__parameters:
+    target_frame: map
+    ground_z: -0.05          # floor in map/odom (base_link is 0.05 m above it)
+    min_area: 60
+    publish_debug_image: true
+
+mission:
+  ros__parameters:
+    order: [green, red, blue]
+    push_speed: 0.15         # m/s, cube in the pusher pocket
+    approach_speed: 0.10     # m/s, until the pusher touches the cube
+    lookahead: 0.30          # m, along the push path
+    max_push_angular: 0.8    # rad/s while pushing
+    observe_time: 1.5        # s of camera detections at the observation pose
+    detection_gate: 0.40     # m, ignore detections further from the plan
+    replan_threshold: 0.04   # m, re-align if the cube is this far from the plan
+    backoff_distance: 0.35   # m
+    nav_timeout: 240.0       # wall-clock s (WSL sim runs at ~40-50 % real time)
+    push_timeout: 300.0      # wall-clock s
+    mission_time_limit: 480.0
+    control_rate: 20.0
+    set_initial_pose: true   # publish the start pose (-2.4, -1.4, 0) to AMCL
+
+referee:
+  ros__parameters:
+    mission_time_limit: 480.0

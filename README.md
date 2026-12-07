@@ -11,7 +11,7 @@ its camera and pushes each one into the target zone of the same colour, fully au
 | `pushing_description` | Kişi 1 (Buğra) | Robot modeli (URDF/Xacro), Gazebo eklentileri, LiDAR, kamera, sabit itici | Tamam, test edildi | [docs/robot_and_world.md](docs/robot_and_world.md) |
 | `pushing_simulation` | Kişi 1 (Buğra) | Arena dünyası (SDF), robotu başlangıç pozunda doğurma, ros_gz_bridge | Tamam, test edildi | [docs/robot_and_world.md](docs/robot_and_world.md) |
 | `pushing_navigation` | Kişi 2 (Tuana) | SLAM Toolbox, kayıtlı harita, AMCL, Nav2 | Tamam, test edildi | [docs/slam_and_navigation.md](docs/slam_and_navigation.md) |
-| `pushing_mission` | Kişi 3 (Sıla) | Kamera ile küp algılama, görev durum makinesi, itme | Yapılıyor | — |
+| `pushing_mission` | Kişi 3 (Sıla) | Kamera ile küp algılama, görev durum makinesi, itme | Kod hazır, Gazebo'da test edilecek | [docs/perception_and_mission.md](docs/perception_and_mission.md) |
 
 ## Yazılım sürümleri
 
@@ -99,7 +99,14 @@ verilir.
 
 ### Otonom görev (8 dakika)
 
-`pushing_mission` paketi hazırlanıyor. Bu bölüm görev düğümü eklenince güncellenecek.
+```bash
+ros2 launch pushing_simulation sim.launch.py rviz:=false
+ros2 launch pushing_navigation nav2.launch.py           # "Managed nodes are active" bekleyin
+ros2 launch pushing_mission mission.launch.py           # küp algılama + görev + hakem
+```
+
+Robot başlangıç pozundayken başlatın. Durum: `ros2 topic echo /mission/state`, teslimler:
+`ros2 topic echo /referee/report`. Ayrıntılar: [docs/perception_and_mission.md](docs/perception_and_mission.md).
 **Zamanlayıcı başladıktan sonra hiçbir elle komut, poz veya yazılım değişikliği yapılmaz.**
 
 ## Sistem özeti
@@ -131,8 +138,10 @@ autonomous-object-pushing/
 ├── pushing_simulation/    worlds/arena.sdf, config/bridge.yaml, launch/sim.launch.py, rviz/, tools/generate_world.py
 ├── pushing_navigation/    config/slam_params.yaml, config/nav2_params.yaml, launch/slam.launch.py,
 │                          launch/nav2.launch.py, maps/arena.{yaml,pgm}, tools/align_and_clean_map.py
-├── pushing_mission/       (yapılıyor)
-└── docs/                  robot_and_world.md, slam_and_navigation.md
+├── pushing_mission/       pushing_mission/{cube_detector_node,mission_node,referee_node,arena,
+│                          push_controller,color_detection}.py, launch/mission.launch.py,
+│                          config/mission_params.yaml, test/
+└── docs/                  robot_and_world.md, slam_and_navigation.md, perception_and_mission.md
 ```
 
 ## Bilinen sorunlar (WSL2)

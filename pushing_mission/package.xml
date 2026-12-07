@@ -3,15 +3,25 @@
 <package format="3">
   <name>pushing_mission</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>Camera cube detection and autonomous cube-pushing mission</description>
   <maintainer email="sila@todo.todo">sila</maintainer>
-  <license>TODO: License declaration</license>
+  <license>Apache-2.0</license>
 
   <depend>rclpy</depend>
   <depend>sensor_msgs</depend>
   <depend>geometry_msgs</depend>
   <depend>nav2_msgs</depend>
   <depend>cv_bridge</depend>
+  <depend>nav_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>tf2_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>visualization_msgs</depend>
+  <exec_depend>nav2_simple_commander</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>
