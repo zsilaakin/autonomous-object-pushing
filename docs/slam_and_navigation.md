@@ -79,7 +79,8 @@ Test edildi: robot sol bölümden iki geçitten geçerek sağ bölüme kendi ken
 | `wz_max` (MPPI), velocity smoother açısal sınır | 1.5 rad/s | Şartnamedeki açısal hız sınırı |
 | AMCL `set_initial_pose`, `initial_pose` | `true`, (-2.4, -1.4, yaw 0) | Başlangıç konumu |
 | `use_composition` (launch) | `False` | Hata mesajları daha okunur |
-| `xy_goal_tolerance`, `yaw_goal_tolerance` | 0.05 m, 0.06 rad (örnekte 0.25, 0.25) | Küpün arkasında hassas durmak için |
+| `xy_goal_tolerance`, `yaw_goal_tolerance` | 0.10 m, 0.15 rad (örnekte 0.25, 0.25; önce 0.05, 0.06) | Son hassas hizalamayı görevin ALIGN adımı yapıyor; sıkı tolerans MPPI'yi hedef etrafında saniyelerce oyalıyordu |
+| `vx_max` (MPPI), velocity smoother doğrusal sınır | 0.65 m/s (önce 0.5) | Daha hızlı yol; şartname sınırı 0.8 m/s. Yerel costmap 4×4 m, `prune_distance` 2.0 |
 | AMCL `update_min_d`, `update_min_a` | 0.05 m, 0.05 rad (örnekte 0.25, 0.2) | Son küçük dönüşlerde de LiDAR ile düzeltme yapsın |
 
 ### Hassas duruş testi

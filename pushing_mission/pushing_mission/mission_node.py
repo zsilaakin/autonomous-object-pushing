@@ -48,14 +48,19 @@ class MissionNode(Node):
         super().__init__('mission')
         p = self.declare_parameter
         self.order = list(p('order', list(arena.MISSION_ORDER)).value)
-        self.push_speed = p('push_speed', 0.15).value
-        self.approach_speed = p('approach_speed', 0.10).value
+        self.push_speed = p('push_speed', 0.20).value
+        self.approach_speed = p('approach_speed', 0.12).value
         self.lookahead = p('lookahead', 0.30).value
         self.max_push_w = p('max_push_angular', 0.8).value
         self.observe_time = p('observe_time', 1.5).value
         self.detection_gate = p('detection_gate', 0.40).value
         self.replan_threshold = p('replan_threshold', 0.04).value
         self.backoff_dist = p('backoff_distance', 0.35).value
+        self.backoff_speed = p('backoff_speed', 0.25).value
+        self.align_max_v = p('align_max_linear', 0.15).value
+        self.align_max_w = p('align_max_angular', 0.9).value
+        self.align_settle = p('align_settle_time', 0.3).value
+        self.observe_settle = p('observe_settle_time', 0.2).value
         self.nav_timeout = p('nav_timeout', 240.0).value
         self.push_timeout = p('push_timeout', 300.0).value
         self.time_limit = p('mission_time_limit', 480.0).value
@@ -172,12 +177,13 @@ class MissionNode(Node):
 
     def align(self, goal, timeout=60.0):
         # Let Nav2's velocity smoother finish its last (zero) command first.
-        time.sleep(0.5)
+        time.sleep(self.align_settle)
         start = time.monotonic()
         while time.monotonic() - start < timeout:
             pose = self.robot_pose()
             if pose is not None:
-                v, w, done = goto_pose_command(*pose, *goal)
+                v, w, done = goto_pose_command(*pose, *goal, max_v=self.align_max_v,
+                                               max_w=self.align_max_w)
                 if done:
                     break
                 self.send_cmd(v, w)
@@ -186,7 +192,7 @@ class MissionNode(Node):
 
     def observe(self, color, expected):
         """Median of fresh camera detections near the expected position."""
-        time.sleep(0.3)  # let the robot settle
+        time.sleep(self.observe_settle)  # let the robot settle
         t0 = self.now_ns()
         time.sleep(self.observe_time)
         with self.lock:
@@ -227,7 +233,7 @@ class MissionNode(Node):
             if pose is not None and math.hypot(pose[0] - start_pose[0],
                                                pose[1] - start_pose[1]) >= self.backoff_dist:
                 break
-            self.send_cmd(-0.15, 0.0)
+            self.send_cmd(-self.backoff_speed, 0.0)
             time.sleep(1.0 / self.rate_hz)
         self.stop()
 
