@@ -77,8 +77,8 @@ NAVIGATE ──► ALIGN ──► DETECT ──► PUSH ──► BACK_OFF ─�
 |---|---|
 | `NAVIGATE` | Nav2 `NavigateThroughPoses` (BasicNavigator): ara noktalar + **gözlem pozu** (küpün 0.80 m arkası, ilk itme yönüne bakar). Başarısız olursa bir kez `goToPose` |
 | `ALIGN` | Nav2 hedef toleransı 0.10 m / 0.15 rad olduğu için kendi dön-sür-dön kontrolcüsüyle gözlem pozuna ±2 cm / ±2° hizalanır |
-| `DETECT` | 1.5 s boyunca `/cubes/<renk>` ölçümleri toplanır, medyan küp konumu olur. Plandan 0.40 m'den uzak ölçümler atılır; hiç ölçüm yoksa şartnamedeki konum kullanılır |
-| `PUSH` | Yavaşça (0.12 m/s) küpe yaklaşır, değince 0.20 m/s ile iter. Küp, iki duvar geçidinden geçen yolu izleyerek hedefin ortasına götürülür |
+| `DETECT` | 0.8 s boyunca tüm `/cubes/<renk>` ölçümleri toplanır. Yuvanın 0.40 m yakınında en çok görülen renk küpün rengidir ve **hedef bölgeyi bu renk belirler**; medyan ölçüm küp konumu olur. Hiç görülmezse robot ±20° dönüp tekrar bakar, yine yoksa varsayılan plana döner |
+| `PUSH` | Yavaşça (0.12 m/s) küpe yaklaşır, değince düz kısımlarda 0.28 m/s, virajlarda ve hedefe son 0.30 m'de 0.20 m/s ile iter. Küp, iki duvar geçidinden geçen yolu izleyerek hedefin ortasına götürülür |
 | `BACK_OFF` | 0.35 m geri gelir (0.25 m/s), küp hedefte kalır |
 
 Durumlar `/mission/state` konusunda yayınlanır. 8 dakikalık sınır (`mission_time_limit`)

@@ -51,19 +51,20 @@ class MissionNode(Node):
         super().__init__('mission')
         p = self.declare_parameter
         self.order = list(p('order', list(arena.MISSION_ORDER)).value)
-        self.push_speed = p('push_speed', 0.20).value
+        self.push_speed = p('push_speed', 0.28).value
+        self.push_corner_speed = p('push_corner_speed', 0.20).value
         self.approach_speed = p('approach_speed', 0.12).value
         self.lookahead = p('lookahead', 0.30).value
         self.max_push_w = p('max_push_angular', 0.8).value
-        self.observe_time = p('observe_time', 1.5).value
+        self.observe_time = p('observe_time', 0.8).value
         self.detection_gate = p('detection_gate', 0.40).value
         self.replan_threshold = p('replan_threshold', 0.04).value
         self.backoff_dist = p('backoff_distance', 0.35).value
         self.backoff_speed = p('backoff_speed', 0.25).value
         self.align_max_v = p('align_max_linear', 0.15).value
         self.align_max_w = p('align_max_angular', 0.9).value
-        self.align_settle = p('align_settle_time', 0.3).value
-        self.observe_settle = p('observe_settle_time', 0.2).value
+        self.align_settle = p('align_settle_time', 0.2).value
+        self.observe_settle = p('observe_settle_time', 0.1).value
         self.nav_timeout = p('nav_timeout', 240.0).value
         self.push_timeout = p('push_timeout', 300.0).value
         self.time_limit = p('mission_time_limit', 480.0).value
@@ -234,7 +235,8 @@ class MissionNode(Node):
         follower = PushFollower(
             [(x + arena.PUSH_OFFSET * math.cos(yaw), y + arena.PUSH_OFFSET * math.sin(yaw))]
             + path, offset=arena.PUSH_OFFSET, speed=self.push_speed,
-            lookahead=self.lookahead, max_w=self.max_push_w)
+            lookahead=self.lookahead, max_w=self.max_push_w,
+            corner_speed=self.push_corner_speed)
         approach_len = follower._cum[1]
         start = time.monotonic()
         done = False

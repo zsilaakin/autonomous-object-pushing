@@ -8,19 +8,20 @@ cube_detector:
 mission:
   ros__parameters:
     order: [green, red, blue]
-    push_speed: 0.20         # m/s, cube in the pusher pocket (was 0.15; back to 0.15 if the cube slips)
+    push_speed: 0.28         # m/s, straight parts of the push (was 0.20; lower if the cube slips)
+    push_corner_speed: 0.20  # m/s, around bends and over the last 0.30 m to the target
     approach_speed: 0.12     # m/s, until the pusher touches the cube (was 0.10)
     lookahead: 0.30          # m, along the push path
     max_push_angular: 0.8    # rad/s while pushing
-    observe_time: 1.5        # s of camera detections at the observation pose
+    observe_time: 0.8        # s of camera detections at the observation pose
     detection_gate: 0.40     # m, ignore detections further from the plan
     replan_threshold: 0.04   # m, re-align if the cube is this far from the plan
     backoff_distance: 0.35   # m
     backoff_speed: 0.25      # m/s, reversing away from the delivered cube (was 0.15)
     align_max_linear: 0.15   # m/s, ALIGN turn-drive-turn (was 0.12)
     align_max_angular: 0.9   # rad/s, ALIGN turn-drive-turn (was 0.6)
-    align_settle_time: 0.3   # s wait after Nav2 before ALIGN (was 0.5)
-    observe_settle_time: 0.2 # s wait after ALIGN before DETECT (was 0.3)
+    align_settle_time: 0.2   # s wait after Nav2 before ALIGN (was 0.3)
+    observe_settle_time: 0.1 # s wait after ALIGN before DETECT (was 0.2)
     nav_timeout: 240.0       # wall-clock s (WSL sim runs at ~40-50 % real time)
     push_timeout: 300.0      # wall-clock s
     mission_time_limit: 480.0

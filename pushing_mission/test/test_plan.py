@@ -13,14 +13,14 @@ WALL_MARGIN = 0.04
 CUBE_MARGIN = 0.05
 
 
-def simulate_push(color, cubes, speed=0.15, path=None):
+def simulate_push(color, cubes, speed=0.15, path=None, corner_speed=None):
     """Return list of (robot_pose, cube_xy) samples and the final cube position."""
     path = arena.PUSH_PATHS[color] if path is None else path
     x, y, yaw = arena.observation_pose(cubes[color], path)
     px = x + arena.PUSH_OFFSET * math.cos(yaw)
     py = y + arena.PUSH_OFFSET * math.sin(yaw)
     follower = PushFollower([(px, py)] + arena.shifted_path(path, cubes[color]),
-                            speed=speed)
+                            speed=speed, corner_speed=corner_speed)
     cube = cubes[color]
     attached = False
     samples = []
@@ -49,14 +49,14 @@ def simulate_push(color, cubes, speed=0.15, path=None):
     return samples, cube
 
 
-@pytest.mark.parametrize('speed', [0.15, 0.20])
-def test_full_mission_clearances_and_delivery(speed):
+@pytest.mark.parametrize('speed,corner_speed', [(0.15, None), (0.20, None), (0.28, 0.20)])
+def test_full_mission_clearances_and_delivery(speed, corner_speed):
     cubes = dict(arena.CUBE_START)
     for color in arena.MISSION_ORDER:
         obs = arena.observation_pose(cubes[color], arena.PUSH_PATHS[color])
         assert not arena.hits_wall(arena.robot_polygon(*obs), WALL_MARGIN), \
             f'{color}: observation pose too close to a wall'
-        samples, final = simulate_push(color, cubes, speed)
+        samples, final = simulate_push(color, cubes, speed, corner_speed=corner_speed)
         for (x, y, yaw), cube, attached in samples:
             robot = arena.robot_polygon(x, y, yaw)
             assert not arena.hits_wall(robot, WALL_MARGIN), \
@@ -128,7 +128,7 @@ def test_any_color_layout_is_delivered(layout):
     for slot in arena.MISSION_ORDER:
         color = slot_color[slot]
         path = arena.push_path(slot, color)
-        samples, final = simulate_push(color, cubes, 0.20, path)
+        samples, final = simulate_push(color, cubes, 0.28, path, 0.20)
         for (x, y, yaw), cube, attached in samples:
             robot = arena.robot_polygon(x, y, yaw)
             assert not arena.hits_wall(robot, WALL_MARGIN), \
