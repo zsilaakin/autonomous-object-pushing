@@ -41,22 +41,37 @@ PUSH_OFFSET = 0.31
 # ----------------------------------------------------------------- plan
 # Green goes first: it sits on the straight line to the gap in wall A, so it
 # must be gone before red and blue are pushed through that gap.
-MISSION_ORDER = ('green', 'red', 'blue')
+MISSION_ORDER = ('green', 'red', 'blue')  # slots, named by default colour
 
 # Polyline the CUBE CENTRE should follow, from its start to its target.
 # Both inner-wall gaps are crossed almost horizontally (gap A: y in
 # [-0.55, 0.55], gap B: y in [-1.00, 0.20]) so the 0.36 m wide robot has
 # >= 0.15 m clearance on each side. Checked by test/test_plan.py.
-PUSH_PATHS = {
-    'green': [(-1.6, 0.0), (-0.20, 0.0), (0.40, -0.35), (1.30, -0.35),
-              (1.80, -0.05), (2.35, 0.0)],
+# A push path is the slot prefix (start slot -> through gap A) followed by
+# the target suffix (through gap B -> target zone of the detected colour).
+# The slot is fixed by the arena; the target is chosen at run time from the
+# colour the camera sees, so any colour-to-slot assignment works.
+SLOT_PREFIX = {
+    'green': [(-1.6, 0.0), (-0.20, 0.0), (0.40, -0.35)],
     'red': [(-1.6, 1.2), (-1.15, 1.05), (-0.85, 0.65), (-0.75, 0.15),
-            (-0.50, 0.0), (-0.20, 0.0), (0.40, -0.35), (1.30, -0.35),
-            (1.85, 0.30), (2.20, 0.95), (2.35, 1.20)],
+            (-0.50, 0.0), (-0.20, 0.0), (0.40, -0.35)],
     'blue': [(-1.6, -1.2), (-1.15, -1.05), (-0.85, -0.65), (-0.75, -0.15),
-             (-0.50, 0.0), (-0.20, 0.0), (0.40, -0.35), (1.30, -0.40),
-             (1.85, -0.85), (2.35, -1.20)],
+             (-0.50, 0.0), (-0.20, 0.0), (0.40, -0.35)],
 }
+TARGET_SUFFIX = {
+    'green': [(1.30, -0.35), (1.80, -0.05), (2.35, 0.0)],
+    'red': [(1.30, -0.35), (1.85, 0.30), (2.20, 0.95), (2.35, 1.20)],
+    'blue': [(1.30, -0.40), (1.85, -0.85), (2.35, -1.20)],
+}
+
+
+def push_path(slot, color):
+    """Path for the cube centre from start slot `slot` to the zone of `color`."""
+    return SLOT_PREFIX[slot] + TARGET_SUFFIX[color]
+
+
+# Default plan (cube colour == slot name), as in the competition layout.
+PUSH_PATHS = {c: push_path(c, c) for c in COLORS}
 
 # Nav2 via points visited before the observation pose of each cube. Nav2
 # does not see the cubes (they are below the LiDAR plane), so these keep
