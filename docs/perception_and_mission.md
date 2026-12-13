@@ -64,8 +64,9 @@ Sentetik görüntülerde (URDF'teki kamera geometrisiyle çizilen) hata < 3 cm.
 
 ## 2. Görev durum makinesi (`mission`)
 
-Sıra: **yeşil → kırmızı → mavi**. Yeşil küp, kırmızı ve mavinin birinci duvar geçidine giden
-yolu üzerinde olduğu için önce o taşınır. Her küp için:
+Sıra (başlangıç yuvaları): **alt → orta → üst** (varsayılan dizilimde mavi → yeşil → kırmızı).
+Alt yuva robotun başlangıç pozunun hemen önünde olduğu için ilk o itilir, Nav2 yolu gerekmez.
+Testler her sıranın ve her renk diziliminin itme yollarını çarpışmasız doğrular. Her küp için:
 
 ```
 NAVIGATE ──► ALIGN ──► DETECT ──► PUSH ──► BACK_OFF ──► (sonraki küp) ... ──► DONE
@@ -76,10 +77,10 @@ NAVIGATE ──► ALIGN ──► DETECT ──► PUSH ──► BACK_OFF ─�
 | Durum | Ne yapar |
 |---|---|
 | `NAVIGATE` | Nav2 `NavigateThroughPoses` (BasicNavigator): ara noktalar + **gözlem pozu** (küpün 0.80 m arkası, ilk itme yönüne bakar). Başarısız olursa bir kez `goToPose` |
-| `ALIGN` | Nav2 hedef toleransı 0.25 m olduğu için kendi dön-sür-dön kontrolcüsüyle gözlem pozuna ±2 cm / ±2° hizalanır |
-| `DETECT` | 1.5 s boyunca `/cubes/<renk>` ölçümleri toplanır, medyan küp konumu olur. Plandan 0.40 m'den uzak ölçümler atılır; hiç ölçüm yoksa şartnamedeki konum kullanılır |
-| `PUSH` | Yavaşça (0.10 m/s) küpe yaklaşır, değince 0.15 m/s ile iter. Küp, iki duvar geçidinden geçen yolu izleyerek hedefin ortasına götürülür |
-| `BACK_OFF` | 0.35 m geri gelir, küp hedefte kalır |
+| `ALIGN` | Nav2 hedef toleransı 0.10 m / 0.15 rad olduğu için kendi dön-sür-dön kontrolcüsüyle gözlem pozuna ±2 cm / ±2° hizalanır |
+| `DETECT` | 0.8 s boyunca tüm `/cubes/<renk>` ölçümleri toplanır. Yuvanın 0.40 m yakınında en çok görülen renk küpün rengidir ve **hedef bölgeyi bu renk belirler**; medyan ölçüm küp konumu olur. Hiç görülmezse robot ±20° dönüp tekrar bakar, yine yoksa varsayılan plana döner |
+| `PUSH` | Yavaşça (0.12 m/s) küpe yaklaşır, değince düz kısımlarda 0.28 m/s, virajlarda ve hedefe son 0.30 m'de 0.20 m/s ile iter. Küp, iki duvar geçidinden geçen yolu izleyerek hedefin ortasına götürülür |
+| `BACK_OFF` | 0.35 m geri gelir (0.25 m/s), küp hedefte kalır |
 
 Durumlar `/mission/state` konusunda yayınlanır. 8 dakikalık sınır (`mission_time_limit`)
 aşılırsa görev durur.
@@ -133,7 +134,7 @@ cd pushing_mission && python3 -m pytest test/test_plan.py test/test_detection.py
 ## Bilinen sınırlar / ayar önerileri
 
 - Testler ideal fizik varsayar. Gazebo'da küp itici içinde kayabilir; kayarsa önce
-  `push_speed` (ör. 0.10) ve `max_push_angular` (ör. 0.5) düşürülmeli.
+  `push_speed` (önce 0.15'e, gerekirse 0.10'a) ve `max_push_angular` (ör. 0.5) düşürülmeli.
 - Nav2 küpleri görmediği için yol planı küplerin içinden geçebilir; ara noktalar bunu
   önlemek için. Gazebo'da robot bir küpe değerse `NAV_VIAS` düzenlenmeli.
 - Küp konumu yalnızca gözlem pozunda ölçülür; itme sırasında küp kaybedilirse tekrar

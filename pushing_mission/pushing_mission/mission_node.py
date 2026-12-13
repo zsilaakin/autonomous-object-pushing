@@ -1,14 +1,17 @@
 """Autonomous cube-pushing mission (state machine).
 
-For each cube (order: green, red, blue):
+For each cube start slot (order: bottom, middle, top):
 
   NAVIGATE  Nav2 NavigateThroughPoses: via points + observation pose
-            0.8 m behind the cube, facing the first push direction.
+            0.8 m behind the slot, facing the first push direction.
   ALIGN     short, precise turn-drive-turn move to the observation pose
             (Nav2's goal tolerance is 0.25 m, too coarse for pushing).
-  DETECT    collect camera detections (/cubes/<color>) for a moment and
-            take the median as the cube position. If it differs from the
-            plan, the push path is re-anchored and ALIGN/DETECT run again.
+  DETECT    collect camera detections (/cubes/<color>, all colours) for a
+            moment. The colour seen most often near the slot is the cube's
+            colour; it selects the target zone. The median detection is the
+            cube position; if it differs from the plan, the push path is
+            re-anchored and ALIGN/DETECT run again. If no cube is seen, the
+            robot scans by turning left/right a little and looks again.
   PUSH      slow approach + push: the point 0.31 m in front of base_link
             (cube centre when the pusher touches it) follows the push path
             through both wall gaps into the target zone.
@@ -48,19 +51,29 @@ class MissionNode(Node):
         super().__init__('mission')
         p = self.declare_parameter
         self.order = list(p('order', list(arena.MISSION_ORDER)).value)
-        self.push_speed = p('push_speed', 0.15).value
-        self.approach_speed = p('approach_speed', 0.10).value
+        self.push_speed = p('push_speed', 0.28).value
+        self.push_corner_speed = p('push_corner_speed', 0.20).value
+        self.approach_speed = p('approach_speed', 0.12).value
         self.lookahead = p('lookahead', 0.30).value
         self.max_push_w = p('max_push_angular', 0.8).value
-        self.observe_time = p('observe_time', 1.5).value
+        self.observe_time = p('observe_time', 2.0).value
+        self.observe_frames = p('observe_min_frames', 5).value
         self.detection_gate = p('detection_gate', 0.40).value
-        self.replan_threshold = p('replan_threshold', 0.04).value
+        self.replan_threshold = p('replan_threshold', 0.08).value
         self.backoff_dist = p('backoff_distance', 0.35).value
+        self.backoff_speed = p('backoff_speed', 0.25).value
+        self.align_max_v = p('align_max_linear', 0.15).value
+        self.align_max_w = p('align_max_angular', 0.9).value
+        self.align_settle = p('align_settle_time', 0.2).value
+        self.observe_settle = p('observe_settle_time', 0.1).value
         self.nav_timeout = p('nav_timeout', 240.0).value
         self.push_timeout = p('push_timeout', 300.0).value
         self.time_limit = p('mission_time_limit', 480.0).value
         self.rate_hz = p('control_rate', 20.0).value
         self.set_initial_pose = p('set_initial_pose', True).value
+        self.scan_angle = p('scan_angle', 0.35).value
+        self.scan_observe_time = p('scan_observe_time', 1.5).value
+        self.delivered = set()
 
         self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -172,37 +185,69 @@ class MissionNode(Node):
 
     def align(self, goal, timeout=60.0):
         # Let Nav2's velocity smoother finish its last (zero) command first.
-        time.sleep(0.5)
+        time.sleep(self.align_settle)
         start = time.monotonic()
         while time.monotonic() - start < timeout:
             pose = self.robot_pose()
             if pose is not None:
-                v, w, done = goto_pose_command(*pose, *goal)
+                v, w, done = goto_pose_command(*pose, *goal, max_v=self.align_max_v,
+                                               max_w=self.align_max_w)
                 if done:
                     break
                 self.send_cmd(v, w)
             time.sleep(1.0 / self.rate_hz)
         self.stop()
 
-    def observe(self, color, expected):
-        """Median of fresh camera detections near the expected position."""
-        time.sleep(0.3)  # let the robot settle
+    def observe(self, expected, duration=None):
+        """Identify the cube near `expected` from fresh camera detections.
+
+        Returns (color, (x, y), n) for the colour detected most often within
+        detection_gate of `expected` (median position), or None.
+        """
+        time.sleep(self.observe_settle)  # let the robot settle
         t0 = self.now_ns()
-        time.sleep(self.observe_time)
+        end = time.monotonic() + (self.observe_time if duration is None else duration)
+        while True:
+            # Stop as soon as one colour has enough frames: fast when the cube
+            # is clearly visible, and still robust when the sim runs slowly.
+            time.sleep(0.1)
+            best = self._best_detection(expected, t0)
+            if (best is not None and best[2] >= self.observe_frames) \
+                    or time.monotonic() > end:
+                return best
+
+    def _best_detection(self, expected, t0):
+        best = None
         with self.lock:
-            pts = [(x, y) for stamp, x, y in self.detections[color] if stamp >= t0]
-        pts = [p for p in pts
-               if math.hypot(p[0] - expected[0], p[1] - expected[1]) < self.detection_gate]
-        if len(pts) < 3:
-            return None
-        return statistics.median(p[0] for p in pts), statistics.median(p[1] for p in pts)
+            fresh = {c: [(x, y) for stamp, x, y in self.detections[c] if stamp >= t0]
+                     for c in arena.COLORS}
+        for color, pts in fresh.items():
+            if color in self.delivered:
+                continue
+            pts = [p for p in pts
+                   if math.hypot(p[0] - expected[0], p[1] - expected[1]) < self.detection_gate]
+            if len(pts) >= 3 and (best is None or len(pts) > best[2]):
+                best = (color, (statistics.median(p[0] for p in pts),
+                                statistics.median(p[1] for p in pts)), len(pts))
+        return best
+
+    def scan(self, obs, expected):
+        """Bounded search: turn +/- scan_angle at the observation pose and look."""
+        for d in (self.scan_angle, -self.scan_angle):
+            self.set_state(f'SCAN: turning {math.degrees(d):+.0f} deg')
+            self.align((obs[0], obs[1], obs[2] + d), timeout=10.0)
+            seen = self.observe(expected, self.scan_observe_time)
+            if seen is not None:
+                return seen
+        return None
 
     def push(self, path, timeout):
         x, y, yaw = self.wait_pose()
         follower = PushFollower(
             [(x + arena.PUSH_OFFSET * math.cos(yaw), y + arena.PUSH_OFFSET * math.sin(yaw))]
             + path, offset=arena.PUSH_OFFSET, speed=self.push_speed,
-            lookahead=self.lookahead, max_w=self.max_push_w)
+            lookahead=self.lookahead, max_w=self.max_push_w,
+            corner_speed=self.push_corner_speed)
         approach_len = follower._cum[1]
         start = time.monotonic()
         done = False
@@ -227,41 +272,51 @@ class MissionNode(Node):
             if pose is not None and math.hypot(pose[0] - start_pose[0],
                                                pose[1] - start_pose[1]) >= self.backoff_dist:
                 break
-            self.send_cmd(-0.15, 0.0)
+            self.send_cmd(-self.backoff_speed, 0.0)
             time.sleep(1.0 / self.rate_hz)
         self.stop()
 
     # ------------------------------------------------------------ mission
-    def run_cube(self, navigator, color):
-        plan = arena.PUSH_PATHS[color]
-        cube = arena.CUBE_START[color]
-        obs = arena.observation_pose(cube, plan)
+    def run_cube(self, navigator, slot):
+        cube = arena.CUBE_START[slot]
+        obs = arena.observation_pose(cube, arena.SLOT_PREFIX[slot])
 
-        self.set_state(f'{color}: NAVIGATE to observation pose '
+        self.set_state(f'slot {slot}: NAVIGATE to observation pose '
                        f'({obs[0]:.2f}, {obs[1]:.2f})')
-        if not self.navigate(navigator, arena.NAV_VIAS[color], obs):
-            self.get_logger().warn(f'{color}: navigation failed, trying to align anyway')
+        if not self.navigate(navigator, arena.NAV_VIAS[slot], obs):
+            self.get_logger().warn(f'slot {slot}: navigation failed, trying to align anyway')
 
-        path = arena.shifted_path(plan, cube)
+        color = None
         for attempt in range(2):
-            self.set_state(f'{color}: ALIGN')
+            self.set_state(f'slot {slot}: ALIGN')
             self.align(obs)
-            self.set_state(f'{color}: DETECT')
-            seen = self.observe(color, cube)
+            self.set_state(f'slot {slot}: DETECT (camera)')
+            seen = self.observe(cube)
             if seen is None:
-                self.get_logger().warn(f'{color}: cube not seen by the camera, using '
-                                       f'planned position {cube}')
+                seen = self.scan(obs, cube)
+                self.align(obs, timeout=10.0)
+            if seen is None:
                 break
-            self.get_logger().info(f'{color}: cube detected at ({seen[0]:.3f}, {seen[1]:.3f})')
-            offset = math.hypot(seen[0] - cube[0], seen[1] - cube[1])
-            cube = seen
-            path = arena.shifted_path(plan, cube)
+            seen_color, seen_xy, n = seen
+            color = seen_color
+            self.set_state(f'slot {slot}: CAMERA saw {color.upper()} cube at '
+                           f'({seen_xy[0]:.2f}, {seen_xy[1]:.2f}) [{n} frames] '
+                           f'-> target {arena.TARGETS[color]}')
+            offset = math.hypot(seen_xy[0] - cube[0], seen_xy[1] - cube[1])
+            cube = seen_xy
             if offset < self.replan_threshold or attempt == 1:
                 break
-            obs = arena.observation_pose(cube, path)
+            obs = arena.observation_pose(cube, arena.shifted_path(arena.SLOT_PREFIX[slot], cube))
 
+        if color is None:
+            left = [c for c in arena.COLORS if c not in self.delivered]
+            color = slot if slot in left else left[0]
+            self.get_logger().warn(f'slot {slot}: no cube seen by the camera, falling back '
+                                   f'to {color} at planned position {cube}')
+        self.delivered.add(color)
+        path = arena.shifted_path(arena.push_path(slot, color), cube)
         self.publish_path(path)
-        self.set_state(f'{color}: PUSH to target {arena.TARGETS[color]}')
+        self.set_state(f'{color}: PUSH to {color} target {arena.TARGETS[color]}')
         if not self.push(path, self.push_timeout):
             self.get_logger().warn(f'{color}: push did not finish')
         self.set_state(f'{color}: BACK_OFF')
@@ -275,11 +330,11 @@ class MissionNode(Node):
         self.wait_pose(30.0)
         self.start_time = self.now_ns()
         self.set_state('STARTED')
-        for color in self.order:
+        for slot in self.order:
             if self.time_left() <= 0:
                 self.get_logger().warn('Mission time limit reached')
                 break
-            self.run_cube(navigator, color)
+            self.run_cube(navigator, slot)
         self.stop()
         self.set_state(f'DONE in {self.elapsed():.1f} s')
 
