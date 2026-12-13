@@ -1,6 +1,6 @@
 """Autonomous cube-pushing mission (state machine).
 
-For each cube start slot (order: middle, top, bottom):
+For each cube start slot (order: bottom, middle, top):
 
   NAVIGATE  Nav2 NavigateThroughPoses: via points + observation pose
             0.8 m behind the slot, facing the first push direction.
@@ -56,9 +56,10 @@ class MissionNode(Node):
         self.approach_speed = p('approach_speed', 0.12).value
         self.lookahead = p('lookahead', 0.30).value
         self.max_push_w = p('max_push_angular', 0.8).value
-        self.observe_time = p('observe_time', 0.8).value
+        self.observe_time = p('observe_time', 2.0).value
+        self.observe_frames = p('observe_min_frames', 5).value
         self.detection_gate = p('detection_gate', 0.40).value
-        self.replan_threshold = p('replan_threshold', 0.04).value
+        self.replan_threshold = p('replan_threshold', 0.08).value
         self.backoff_dist = p('backoff_distance', 0.35).value
         self.backoff_speed = p('backoff_speed', 0.25).value
         self.align_max_v = p('align_max_linear', 0.15).value
@@ -71,7 +72,7 @@ class MissionNode(Node):
         self.rate_hz = p('control_rate', 20.0).value
         self.set_initial_pose = p('set_initial_pose', True).value
         self.scan_angle = p('scan_angle', 0.35).value
-        self.scan_observe_time = p('scan_observe_time', 0.8).value
+        self.scan_observe_time = p('scan_observe_time', 1.5).value
         self.delivered = set()
 
         self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
@@ -205,7 +206,17 @@ class MissionNode(Node):
         """
         time.sleep(self.observe_settle)  # let the robot settle
         t0 = self.now_ns()
-        time.sleep(self.observe_time if duration is None else duration)
+        end = time.monotonic() + (self.observe_time if duration is None else duration)
+        while True:
+            # Stop as soon as one colour has enough frames: fast when the cube
+            # is clearly visible, and still robust when the sim runs slowly.
+            time.sleep(0.1)
+            best = self._best_detection(expected, t0)
+            if (best is not None and best[2] >= self.observe_frames) \
+                    or time.monotonic() > end:
+                return best
+
+    def _best_detection(self, expected, t0):
         best = None
         with self.lock:
             fresh = {c: [(x, y) for stamp, x, y in self.detections[c] if stamp >= t0]

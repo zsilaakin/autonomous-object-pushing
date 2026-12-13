@@ -64,8 +64,9 @@ Sentetik görüntülerde (URDF'teki kamera geometrisiyle çizilen) hata < 3 cm.
 
 ## 2. Görev durum makinesi (`mission`)
 
-Sıra: **yeşil → kırmızı → mavi**. Yeşil küp, kırmızı ve mavinin birinci duvar geçidine giden
-yolu üzerinde olduğu için önce o taşınır. Her küp için:
+Sıra (başlangıç yuvaları): **alt → orta → üst** (varsayılan dizilimde mavi → yeşil → kırmızı).
+Alt yuva robotun başlangıç pozunun hemen önünde olduğu için ilk o itilir, Nav2 yolu gerekmez.
+Testler her sıranın ve her renk diziliminin itme yollarını çarpışmasız doğrular. Her küp için:
 
 ```
 NAVIGATE ──► ALIGN ──► DETECT ──► PUSH ──► BACK_OFF ──► (sonraki küp) ... ──► DONE

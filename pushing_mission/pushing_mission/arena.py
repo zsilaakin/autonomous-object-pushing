@@ -39,9 +39,10 @@ FOOTPRINT = [(0.30, 0.18), (0.30, -0.18), (-0.21, -0.18), (-0.21, 0.18)]
 PUSH_OFFSET = 0.31
 
 # ----------------------------------------------------------------- plan
-# Green goes first: it sits on the straight line to the gap in wall A, so it
-# must be gone before red and blue are pushed through that gap.
-MISSION_ORDER = ('green', 'red', 'blue')  # slots, named by default colour
+# Slots in visit order. The bottom slot is right in front of the start pose,
+# so it goes first (no Nav2 leg at all). All orders keep the push paths
+# clear of the waiting cubes (test/test_plan.py).
+MISSION_ORDER = ('blue', 'green', 'red')  # slots, named by default colour
 
 # Polyline the CUBE CENTRE should follow, from its start to its target.
 # Both inner-wall gaps are crossed almost horizontally (gap A: y in
@@ -78,11 +79,11 @@ PUSH_PATHS = {c: push_path(c, c) for c in COLORS}
 # the planned path away from cubes that are still waiting or already
 # delivered.
 NAV_VIAS = {
-    'green': [],
+    'green': [(1.30, -0.40), (0.20, -0.30), (-0.70, 0.0), (-1.10, -0.55),
+              (-2.20, -0.55)],
     'red': [(1.30, -0.40), (0.20, -0.30), (-0.70, 0.0), (-1.10, 0.55),
             (-2.20, 0.55)],
-    'blue': [(1.30, -0.40), (0.20, -0.30), (-0.70, 0.0), (-1.10, -0.55),
-             (-2.20, -0.55)],
+    'blue': [],
 }
 
 # Distance from the cube centre to base_link at the observation pose. From
