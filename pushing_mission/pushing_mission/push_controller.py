@@ -20,7 +20,9 @@ def wrap(a):
 class PushFollower:
 
     def __init__(self, path, offset=0.31, speed=0.15, lookahead=0.30,
-                 max_w=0.8, min_v=0.02, goal_tol=0.02, slow_dist=0.20):
+                 max_w=0.8, min_v=0.02, goal_tol=0.02, slow_dist=0.20,
+                 corner_speed=None, corner_angle=0.25, corner_before=0.35,
+                 corner_after=0.15, end_dist=0.30):
         if len(path) < 2:
             raise ValueError('path needs at least two points')
         self.path = [tuple(p) for p in path]
@@ -36,6 +38,20 @@ class PushFollower:
             self._cum.append(self._cum[-1] + math.hypot(x1 - x0, y1 - y0))
         self.length = self._cum[-1]
         self.progress = 0.0  # arc length of P's projection, never decreases
+        # Optional slow zones: around every bend sharper than corner_angle
+        # and over the last end_dist, speed is capped at corner_speed, so the
+        # cube can be pushed faster on the straights without slipping out of
+        # the pusher pocket in the turns or overshooting the target.
+        self.corner_speed = corner_speed
+        self.corner_before = corner_before
+        self.corner_after = corner_after
+        self.end_dist = end_dist
+        self.corners = []
+        for i in range(1, len(self.path) - 1):
+            (x0, y0), (x1, y1), (x2, y2) = self.path[i - 1:i + 2]
+            turn = wrap(math.atan2(y2 - y1, x2 - x1) - math.atan2(y1 - y0, x1 - x0))
+            if abs(turn) > corner_angle:
+                self.corners.append(self._cum[i])
 
     def control_point(self, x, y, yaw):
         return x + self.offset * math.cos(yaw), y + self.offset * math.sin(yaw)
@@ -77,6 +93,12 @@ class PushFollower:
     def remaining(self):
         return self.length - self.progress
 
+    def in_slow_zone(self):
+        if self.remaining() < self.end_dist:
+            return True
+        return any(c - self.corner_before < self.progress < c + self.corner_after
+                   for c in self.corners)
+
     def command(self, x, y, yaw):
         """Return (v, w, done) for the current robot pose."""
         px, py = self.control_point(x, y, yaw)
@@ -91,7 +113,10 @@ class PushFollower:
         dist = math.hypot(ex, ey)
         if dist < 1e-6:
             return 0.0, 0.0, True
-        speed = self.speed * min(1.0, max(0.25, self.remaining() / self.slow_dist))
+        speed = self.speed
+        if self.corner_speed is not None and self.in_slow_zone():
+            speed = min(speed, self.corner_speed)
+        speed *= min(1.0, max(0.25, self.remaining() / self.slow_dist))
         ux, uy = speed * ex / dist, speed * ey / dist
         c, s = math.cos(yaw), math.sin(yaw)
         v = ux * c + uy * s
