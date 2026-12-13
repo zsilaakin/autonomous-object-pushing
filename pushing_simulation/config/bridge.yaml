@@ -48,10 +48,24 @@
   gz_type_name: "gz.msgs.CameraInfo"
   direction: GZ_TO_ROS
 
-# Ground-truth model poses: used ONLY by the referee node to report deliveries
-# (never by the robot's mission logic).
+# Ground-truth cube poses: used ONLY by the referee node to report deliveries
+# (never by the robot's mission logic). Each cube has a PosePublisher in
+# arena.sdf, so child_frame_id carries the cube name (red_cube, ...).
+# (/world/arena/dynamic_pose/info is not used: the bridge leaves its names empty.)
 - ros_topic_name: "/world_poses"
-  gz_topic_name: "/world/arena/dynamic_pose/info"
+  gz_topic_name: "/model/red_cube/pose"
+  ros_type_name: "tf2_msgs/msg/TFMessage"
+  gz_type_name: "gz.msgs.Pose_V"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/world_poses"
+  gz_topic_name: "/model/green_cube/pose"
+  ros_type_name: "tf2_msgs/msg/TFMessage"
+  gz_type_name: "gz.msgs.Pose_V"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/world_poses"
+  gz_topic_name: "/model/blue_cube/pose"
   ros_type_name: "tf2_msgs/msg/TFMessage"
   gz_type_name: "gz.msgs.Pose_V"
   direction: GZ_TO_ROS
